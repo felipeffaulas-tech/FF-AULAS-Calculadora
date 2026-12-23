@@ -1,0 +1,12 @@
+{
+  "name": "FF AULAS — Calculadora Científica",
+  "short_name": "FF AULAS Calc",
+  "description": "Calculadora científica FF AULAS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0e12",
+  "theme_color": "#11151a",
+  "icons": []
+}

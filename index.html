@@ -432,6 +432,18 @@
       ui.result.textContent = state.error ? 'Erro' : (state.displayCleared && !state.expression ? '0' : (state.lastDetail && state.justEvaluated ? state.lastDetail : fmt(state.lastAnswer)));
       ui.detail.textContent = state.lastDetail && state.justEvaluated ? state.detailText || '' : (state.error ? state.errorMessage || 'Expressão inválida' : ' ');
       ui.angle.textContent = state.angleMode === 'DEG' ? 'D' : state.angleMode === 'RAD' ? 'R' : 'G';
+      // Atualiza os rótulos para deixar explícito quando HYP está ativo.
+      const trigLabels = state.hyp
+        ? { sin: 'sinh', cos: 'cosh', tan: 'tanh' }
+        : { sin: 'sin', cos: 'cos', tan: 'tan' };
+      for (const [action, label] of Object.entries(trigLabels)) {
+        const keyLabel = document.querySelector('[data-action="' + action + '"] .main-label');
+        if (keyLabel) keyLabel.textContent = label;
+        const key = document.querySelector('[data-action="' + action + '"]');
+        if (key) key.setAttribute('aria-label', state.hyp ? label + ' — função hiperbólica' : label);
+        const subLabel = document.querySelector('[data-action="' + action + '"] .sub-label');
+        if (subLabel) subLabel.textContent = state.hyp ? label + '⁻¹' : action + '⁻¹';
+      }
       ui.shift.classList.toggle('active', state.shift);
       ui.alpha.classList.toggle('active', state.alpha);
       ui.memory.classList.toggle('active', state.memory !== null);
@@ -661,6 +673,9 @@
         case 'sinh': return Math.sinh(one());
         case 'cosh': return Math.cosh(one());
         case 'tanh': return Math.tanh(one());
+        case 'asinh': return Math.asinh(one());
+        case 'acosh': return Math.acosh(one());
+        case 'atanh': return Math.atanh(one());
         case 'sqrt': return Math.sqrt(one());
         case 'cbrt': return Math.cbrt(one());
         case 'log': return Math.log10(one());
@@ -947,9 +962,15 @@
         case 'ln': appendUnaryFunction(shifted ? 'exp(' : 'ln('); return;
         case 'negate': append('-'); return;
         case 'hyp': state.hyp = !state.hyp; toast(state.hyp ? 'Modo hiperbólico ativado' : 'Modo hiperbólico desativado'); render(); return;
-        case 'sin': appendUnaryFunction(shifted ? 'asin(' : 'sin('); return;
-        case 'cos': appendUnaryFunction(shifted ? 'acos(' : 'cos('); return;
-        case 'tan': appendUnaryFunction(shifted ? 'atan(' : 'tan('); return;
+        case 'sin':
+          appendUnaryFunction(shifted ? (state.hyp ? 'asinh(' : 'asin(') : (state.hyp ? 'sinh(' : 'sin('));
+          return;
+        case 'cos':
+          appendUnaryFunction(shifted ? (state.hyp ? 'acosh(' : 'acos(') : (state.hyp ? 'cosh(' : 'cos('));
+          return;
+        case 'tan':
+          appendUnaryFunction(shifted ? (state.hyp ? 'atanh(' : 'atan(') : (state.hyp ? 'tanh(' : 'tan('));
+          return;
         case 'dms': applyDmsKey(shifted); return;
         case 'rcl':
           if (alpha) append('x');

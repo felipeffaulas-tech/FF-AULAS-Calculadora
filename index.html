@@ -335,7 +335,7 @@
 
         <button class="key" data-action="fraction"><span class="sub-label"> </span><span class="main-label">a b/c</span></button>
         <button class="key" data-action="negate"><span class="sub-label"> </span><span class="main-label">(−)</span></button>
-        <button class="key" data-action="dms"><span class="sub-label">←</span><span class="main-label">° ′ ″</span></button>
+        <button class="key" data-action="dms" aria-label="Conversão decimal e sexagesimal: SHIFT converte para DMS; sem SHIFT retorna ao decimal"><span class="sub-label">DEC ↔ DMS</span><span class="main-label">° ′ ″</span></button>
         <button class="key" data-action="pi"><span class="sub-label"> </span><span class="main-label">π</span></button>
         <button class="key" data-action="factorial"><span class="sub-label"> </span><span class="main-label">x!</span></button>
         <button class="key" data-action="rcl"><span class="alpha-label">X</span><span class="main-label">RCL</span></button>
@@ -581,20 +581,18 @@
       while (i < input.length) {
         const rest = input.slice(i);
         if (/^\s+/.test(rest)) { i += rest.match(/^\s+/)[0].length; continue; }
-        // Literal sexagesimal completo: graus° minutos′ segundos″.
-        // Internamente é convertido para graus decimais, mantendo a indicação
-        // de que o valor foi digitado em DMS para a exibição do resultado.
-        const dms = rest.match(/^((?:\d+\.?\d*|\.\d+))°((?:\d+\.?\d*|\.\d+))′((?:\d+\.?\d*|\.\d+))″/);
+        // Literal sexagesimal: graus° minutos′ segundos″.
+        // Minutos e segundos são opcionais: 12°2′ equivale a 12°2′0″.
+        // Também aceita apóstrofo e aspas simples/duplas digitados no teclado.
+        const dms = rest.match(/^((?:\d+\.?\d*|\.\d+))°(?:(\d+\.?\d*|\.\d+)(?:′|'))?(?:(\d+\.?\d*|\.\d+)(?:″|"))?/);
         if (dms) {
-          const degrees = Number(dms[1]), minutes = Number(dms[2]), seconds = Number(dms[3]);
+          const degrees = Number(dms[1]);
+          const minutes = dms[2] === undefined ? 0 : Number(dms[2]);
+          const seconds = dms[3] === undefined ? 0 : Number(dms[3]);
           if (minutes >= 60 || seconds >= 60) throw new Error('Minutos e segundos devem ser menores que 60');
           const decimalDegrees = degrees + minutes / 60 + seconds / 3600;
           tokens.push({ type: 'number', value: decimalDegrees, angleUnit: 'DEG', sexagesimal: true });
           i += dms[0].length; continue;
-        }
-        // Um DMS incompleto não pode ser interpretado como número comum.
-        if (/^(?:\d+\.?\d*|\.\d+)[°′″]/.test(rest)) {
-          throw new Error('Complete o valor sexagesimal: graus, minutos e segundos');
         }
         // O sufixo d força graus, independentemente do modo angular ativo.
         const number = rest.match(/^(?:\d+\.?\d*|\.\d+)(?:[eE][+\-]?\d+)?(?:[dD])?/);
@@ -775,7 +773,7 @@
       try {
         clearError(); state.detailText = ''; state.lastDetail = '';
         state.engExponent = null; state.dmsDisplayed = false; state.displayCleared = false;
-        const enteredSexagesimal = /[°′″]/.test(state.expression);
+        const enteredSexagesimal = /[°′″'\"]/.test(state.expression);
         const value = evaluate(state.expression);
         state.lastAnswer = value;
         state.justEvaluated = true;
@@ -791,12 +789,14 @@
 
     function toDms(value) {
       const sign = value < 0 ? '−' : '';
-      const absolute = Math.abs(value);
-      const degrees = Math.floor(absolute);
-      const minutesFloat = (absolute - degrees) * 60;
-      const minutes = Math.floor(minutesFloat);
-      const seconds = (minutesFloat - minutes) * 60;
-      return `${sign}${degrees}° ${minutes}′ ${fmt(seconds, 6)}″`;
+      // Arredonda a precisão exibida antes de separar os campos, evitando
+      // resultados visualmente incorretos como 8° 59′ 60″.
+      const totalSeconds = Math.round(Math.abs(value) * 3600 * 1e6) / 1e6;
+      const degrees = Math.floor(totalSeconds / 3600);
+      const remainingSeconds = totalSeconds - degrees * 3600;
+      const minutes = Math.floor(remainingSeconds / 60);
+      const seconds = remainingSeconds - minutes * 60;
+      return sign + degrees + '° ' + minutes + '′ ' + fmt(seconds, 6) + '″';
     }
 
     function superscript(value) {
@@ -853,6 +853,7 @@
           state.justEvaluated = true;
           state.displayCleared = false;
           clearError(); render();
+          toast('Conversão decimal → sexagesimal');
         } catch (err) { setError(err.message || 'Não foi possível converter para DMS'); }
         return;
       }
@@ -876,13 +877,15 @@
         return;
       }
 
-      // Sem SHIFT, se o visor estiver em DMS, retorna ao decimal.
+      // Sem SHIFT, se o visor estiver em DMS, retorna ao valor decimal.
       if (state.justEvaluated && state.dmsDisplayed) {
+        const unit = state.angleMode === 'DEG' ? '°' : state.angleMode === 'GRA' ? 'gon' : 'rad';
         state.lastDetail = fmt(state.lastAnswer);
-        state.detailText = `Valor sexagesimal convertido para decimal`;
+        state.detailText = 'Decimal: ' + fmt(state.lastAnswer) + ' ' + unit;
         state.dmsDisplayed = false;
         state.engExponent = null;
         render();
+        toast('Conversão sexagesimal → decimal');
         return;
       }
       toast('Use SHIFT + ° ′ ″ para converter decimal em sexagesimal');

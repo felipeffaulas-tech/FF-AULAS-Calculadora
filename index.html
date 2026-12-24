@@ -857,13 +857,21 @@
         return;
       }
 
-      // Durante a digitação, a tecla introduz sucessivamente °, ′ e ″.
+      // Durante a digitação, cada toque fecha o campo numérico atual:
+      // graus -> minutos -> segundos. O usuário digita o número entre os toques.
       if (state.expression.trim() && !state.justEvaluated) {
         const match = state.expression.match(/(?:\d+\.?\d*|\.\d+)$/);
-        if (!match) { toast('Digite o valor antes de inserir ° ′ ou ″'); return; }
-        const prefix = state.expression.slice(0, match.index);
-        const previous = prefix.slice(-1);
-        const marker = previous === '°' ? '′' : previous === '′' ? '″' : '°';
+        if (!match) {
+          toast('Digite o número antes de inserir °, ′ ou ″');
+          return;
+        }
+        const markers = state.expression.match(/[°′″]/g) || [];
+        const lastMarker = markers.length ? markers[markers.length - 1] : '';
+        if (lastMarker === '″') {
+          toast('O campo de segundos já foi preenchido');
+          return;
+        }
+        const marker = lastMarker === '°' ? '′' : lastMarker === '′' ? '″' : '°';
         append(marker);
         return;
       }
